@@ -1,8 +1,8 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { GithubRepoLoader } from "@langchain/community/document_loaders/web/github";
 import { StateGraph, START, END } from "@langchain/langgraph";
-import { StateAnnotations } from "./utils/state";
-import { analyzeFile } from "./utils/node";
+import { OverallState, StateAnnotations } from "./utils/state";
+import { analyzeFile, codeQuality } from "./utils/node";
 import fs from "fs";
 
 export const model = new ChatOpenAI({
@@ -10,10 +10,13 @@ export const model = new ChatOpenAI({
   model: "gpt-5-nano",
 });
 
+
+
 const shouldContinue = (state: typeof StateAnnotations.State) => {
 
     console.log(state.currentIndex , state.files.length)
-
+   
+    if(state.currentIndex === 1) return "codeQ";
 
   // Check if we have processed all files
   if (state.currentIndex < state.files.length) {
@@ -45,11 +48,14 @@ ignoreFiles: [
 );
 
 const docs = await file.load();
+console.log(docs)
 
-const workflow = new StateGraph(StateAnnotations)
+const workflow = new StateGraph(OverallState)
   .addNode("analyze", analyzeFile)
   .addEdge(START, "analyze")
-  .addConditionalEdges("analyze", shouldContinue);
+  .addNode("codeQ" , codeQuality)
+  .addConditionalEdges("analyze", shouldContinue)
+  .addEdge("codeQ" , END)
 
 const app = workflow.compile();
 
